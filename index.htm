@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Rush — Trading Game</title>
+<style>
+  :root { color-scheme: light; --ink:#172033; --muted:#64748b; --line:#dbe2ea; --accent:#2563eb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:#f3f6fb; color:var(--ink); }
+  main { width:min(900px, 100% - 28px); margin:28px auto; }
+  h1 { margin:0 0 6px; font-size:clamp(1.5rem,4vw,2rem); }
+  .intro { color:var(--muted); margin:0 0 22px; }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:16px; padding:20px; box-shadow:0 5px 20px #1720330a; margin-bottom:16px; }
+  .fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+  label { display:block; font-size:.9rem; font-weight:650; margin-bottom:7px; }
+  input { width:100%; padding:12px; border:1px solid #cbd5e1; border-radius:10px; font:inherit; }
+  .actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+  button { border:0; border-radius:10px; padding:11px 17px; font:inherit; font-weight:650; cursor:pointer; }
+  .primary { background:var(--accent); color:white; }
+  .secondary { background:#e8eef7; color:var(--ink); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .status { margin-top:14px; color:var(--muted); font-size:.92rem; }
+  .latest { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .latest-label { color:var(--muted); font-size:.9rem; }
+  #latestValue { font-size:clamp(2rem,7vw,3rem); font-weight:750; font-variant-numeric:tabular-nums; }
+  .table-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+  .graph-head-meta { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
+  .position-badge { display:inline-flex; align-items:center; border:1px solid #39516e; border-radius:999px; padding:5px 10px; font-size:.78rem; font-weight:800; letter-spacing:.04em; color:#b9cbe2; background:#172840; white-space:nowrap; }
+  .position-badge.long { color:#6ee7b7; border-color:#16775c; background:#10352e; }
+  .position-badge.short { color:#fda4af; border-color:#9f2442; background:#3b1725; }
+  h2 { font-size:1.15rem; margin:0; }
+  .table-wrap { overflow:auto; max-height:420px; border:1px solid var(--line); border-radius:10px; }
+  table { width:100%; border-collapse:collapse; min-width:360px; }
+  th,td { padding:11px 14px; text-align:left; border-bottom:1px solid var(--line); }
+  th { position:sticky; top:0; background:#f8fafc; font-size:.85rem; color:#475569; }
+  td:last-child { font-variant-numeric:tabular-nums; font-weight:650; }
+  tbody tr:last-child td { border-bottom:0; }
+  .empty { text-align:center; color:var(--muted); padding:28px; }
+  .graph-wrap { width:100%; height:clamp(300px, 48vh, 520px); }
+  #chart { display:block; width:100%; height:100%; }
+  @media(max-width:640px) { .fields { grid-template-columns:1fr; } .panel { padding:16px; } }
+
+  .capital-pill { display:flex; align-items:center; gap:6px; padding:9px 13px; border:1px solid #2f6c8a; border-radius:999px; background:#102638; color:#9ce4ff; font-weight:800; white-space:nowrap; }
+  .capital-pill small { color:#6faec8; font-size:.62rem; letter-spacing:.1em; }
+  .redeem-panel { display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin:12px 0 18px; padding:12px 14px; border:1px solid #2a4059; border-radius:12px; background:#101d2d; color:#b7c9df; font-size:.86rem; }
+  .redeem-panel span:first-child { font-weight:700; color:#dce9f8; margin-right:4px; }
+  .redeem-panel input { width:76px; padding:7px; border-radius:7px; border:1px solid #38516b; background:#0b1421; color:#fff; }
+  .redeem-panel button { padding:8px 12px; border-radius:8px; border:1px solid #397e9d; background:#173e55; color:#b9efff; font-weight:800; cursor:pointer; }
+  .redeem-panel small { color:#7895b3; }
+  .brand-row { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .points-pill { display:flex; align-items:center; gap:7px; padding:9px 14px; border:1px solid #8b6b2d; border-radius:999px; background:linear-gradient(135deg,#332a17,#1b2130); color:#ffe08a; box-shadow:0 0 18px #fbbf2418; font-weight:900; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .points-pill .star { color:#ffd34d; font-size:1.2rem; text-shadow:0 0 10px #ffd34d66; }
+  .points-pill small { color:#c5a85e; font-size:.62rem; letter-spacing:.1em; }
+  @media(max-width:480px) { .brand-row { align-items:flex-start; } .points-pill { padding:7px 10px; gap:5px; font-size:.9rem; } .points-pill small { display:none; } }
+  /* Arcade trading-game skin */
+  :root { color-scheme: dark; --ink:#e7f0ff; --muted:#8ca3bf; --line:#24364f; --accent:#7c3aed; }
+  body {
+    background: radial-gradient(ellipse at 50% -15%, #243d68 0, #101a2c 45%, #080d17 100%);
+    color:var(--ink);
+  }
+  main { width:min(1000px, 100% - 28px); margin:30px auto; }
+  .eyebrow { color:#50e3c2; font-size:.75rem; font-weight:800; letter-spacing:.22em; margin-bottom:7px; }
+  h1 { letter-spacing:.06em; font-weight:900; text-shadow:0 0 24px #8b5cf655; }
+  h1 span { color:#50e3c2; }
+  .intro { color:#9bb0cc; }
+  .panel {
+    background:linear-gradient(145deg,#142238ee,#0d1727f5);
+    border:1px solid #2a4261; border-radius:16px; padding:20px;
+    box-shadow:0 12px 30px #0005, inset 0 1px #ffffff08;
+  }
+  label { color:#b8c9e0; text-transform:uppercase; letter-spacing:.05em; font-size:.76rem; }
+  input { background:#091321; color:#eaf3ff; border:1px solid #2b4260; border-radius:9px; }
+  input:focus { outline:2px solid #7c3aed; border-color:#a78bfa; }
+  button { border-radius:9px; text-transform:uppercase; letter-spacing:.04em; transition:transform .12s, filter .12s; }
+  button:not(:disabled):hover { transform:translateY(-2px); filter:brightness(1.15); }
+  .primary { background:linear-gradient(135deg,#8b5cf6,#6d28d9); color:white; box-shadow:0 4px 18px #7c3aed44; }
+  .secondary { background:#24364f; color:#d9e8fb; border:1px solid #39516e; }
+  .trade-dock button:disabled { opacity:.38; filter:grayscale(.7); cursor:not-allowed; box-shadow:none; }
+  .buy-btn { background:linear-gradient(135deg,#10b981,#047857); color:#031b16; box-shadow:0 4px 18px #10b98130; }
+  .sell-btn { background:linear-gradient(135deg,#fb7185,#be123c); color:#fff; box-shadow:0 4px 18px #fb718530; }
+  .status { color:#8ca3bf; }
+  .latest { background:linear-gradient(110deg,#182c45,#102d32); border-color:#2d695f; }
+  #latestValue { color:#50e3c2; text-shadow:0 0 22px #50e3c244; }
+  .latest-label { color:#8ca3bf; }
+  #unitsHeld, #realizedPL, #totalPL { display:block; font-size:1.5rem; color:#e7f0ff; font-variant-numeric:tabular-nums; }
+  #totalPL { color:#50e3c2; }
+  .table-wrap { border-color:#263b55; }
+  table { color:#dce8f7; }
+  th { background:#172840; color:#9eb4cf; }
+  td, th { border-bottom-color:#23364d; }
+  tbody tr:hover { background:#1b2d45; }
+  .empty { color:#8298b5; }
+  @media(max-width:640px) { .panel { padding:15px; } }
+  main { padding-bottom:100px; }
+  .tabbar { display:flex; gap:8px; margin:16px 0; }
+  .tab-btn { flex:1; background:#1a2b43; color:#a9bdd6; border:1px solid #304966; }
+  .tab-btn.active { background:#50e3c2; color:#062019; border-color:#50e3c2; }
+  .result-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .result-card { background:#0b1727; border:1px solid #2a4261; border-radius:12px; padding:15px; }
+  .result-card strong { display:block; font-size:1.35rem; margin-top:5px; font-variant-numeric:tabular-nums; }
+  .result-view[hidden], .game-panel[hidden] { display:none !important; }
+  .trade-dock { position:fixed; z-index:20; left:0; right:0; bottom:0; display:flex; gap:12px; padding:12px max(14px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left)); background:#08111feF; border-top:1px solid #2a4261; box-shadow:0 -8px 24px #0006; }
+  .trade-dock button { flex:1; min-height:52px; font-size:1rem; touch-action:manipulation; }
+  .trade-dock button small { display:block; font-size:.62rem; opacity:.8; margin-top:3px; letter-spacing:.06em; }
+  @media(min-width:760px) { .trade-dock { left:50%; right:auto; width:min(460px, calc(100% - 32px)); transform:translateX(-50%); border:1px solid #2a4261; border-bottom:0; border-radius:14px 14px 0 0; } }
+  @media(max-width:640px) { .graph-wrap { height:42vh; min-height:280px; } }
+
+  .trade-detail-table { min-width:760px; width:100%; border-collapse:collapse; font-size:.82rem; }
+  .trade-detail-table th,.trade-detail-table td { padding:9px 10px; border-bottom:1px solid #2a4261; text-align:right; white-space:nowrap; }
+  .trade-detail-table th:nth-child(2),.trade-detail-table td:nth-child(2) { text-align:left; }
+  .trade-detail-table .profit { color:#34d399; } .trade-detail-table .loss { color:#fb7185; }
+
+  /* NEXT-GEN HUD refresh */
+  :root { --ink:#edf5ff; --muted:#93a9c8; --line:#263b58; --accent:#8b5cf6; }
+  body { background:radial-gradient(ellipse at 8% 0%,#173b55 0%,transparent 38%),radial-gradient(ellipse at 92% 8%,#35215d 0%,transparent 34%),linear-gradient(145deg,#060b14 0%,#0a1322 55%,#080d18 100%); background-attachment:fixed; }
+  main { width:min(1120px,100% - 28px); margin:26px auto; }
+  .eyebrow { display:inline-flex; align-items:center; gap:8px; padding:7px 11px; border:1px solid #2b5365; border-radius:999px; background:#0c2530aa; color:#65f0d0; letter-spacing:.18em; }
+  .eyebrow:before { content:""; width:7px; height:7px; border-radius:50%; background:#65f0d0; box-shadow:0 0 12px #65f0d0; }
+  h1 { font-size:clamp(2rem,5vw,3.15rem); letter-spacing:-.045em; line-height:1.05; margin:14px 0 10px; text-shadow:0 0 32px #8b5cf633; }
+  h1 span { background:linear-gradient(90deg,#68f4d5,#9e8bff 75%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .intro { font-size:1rem; color:#a7bad4; margin-bottom:20px; }
+  .panel { position:relative; overflow:hidden; background:linear-gradient(145deg,rgba(19,34,56,.92),rgba(9,17,31,.94)); border:1px solid #263f5f; border-radius:20px; padding:20px; box-shadow:0 18px 48px #0004,inset 0 1px #ffffff0a; backdrop-filter:blur(16px); }
+  .panel:before { content:""; position:absolute; inset:0 0 auto; height:1px; background:linear-gradient(90deg,transparent,#74e8e0aa,#9e8bffaa,transparent); pointer-events:none; }
+  .fields { gap:12px; } label { color:#9eb5d2; font-size:.7rem; letter-spacing:.12em; }
+  input { background:#07111e; border:1px solid #2b4565; border-radius:12px; padding:13px 14px; box-shadow:inset 0 2px 8px #0003; }
+  input:focus { outline:none; border-color:#7e8cff; box-shadow:0 0 0 3px #7e8cff25,0 0 22px #7e8cff18; }
+  button { border-radius:12px; font-weight:750; letter-spacing:.045em; }
+  .primary { background:linear-gradient(120deg,#8b5cf6,#5e65f4); box-shadow:0 7px 24px #745bff35; }
+  .secondary { background:linear-gradient(135deg,#1d314b,#15243a); border:1px solid #344d6b; }
+  .tabbar { gap:10px; padding:5px; border:1px solid #203650; border-radius:15px; background:#081321b8; }
+  .tab-btn { border-radius:11px; background:transparent; border:1px solid transparent; color:#9db1cc; }
+  .tab-btn.active { background:linear-gradient(120deg,#5eead4,#7dd3fc); color:#071822; box-shadow:0 4px 20px #5eead433; }
+  .latest { background:linear-gradient(115deg,#102c3b,#14213a 65%,#211b42); border-color:#2e6a70; }
+  #latestValue { font-size:clamp(2.6rem,8vw,4.1rem); letter-spacing:-.055em; }
+  .latest-label { font-size:.78rem; letter-spacing:.04em; }
+  .result-card { background:linear-gradient(145deg,#0b192a,#0a1220); border-color:#2a4260; border-radius:15px; box-shadow:inset 0 1px #ffffff08; }
+  .result-card strong { font-size:clamp(1.2rem,3vw,1.65rem); letter-spacing:-.025em; }
+  h2 { letter-spacing:.07em; font-size:.95rem; }
+  .table-wrap { border-radius:14px; border-color:#253d59; }
+  th { background:#13243a; color:#9eb7d4; text-transform:uppercase; font-size:.68rem; letter-spacing:.08em; }
+  td { font-size:.86rem; } tbody tr:hover { background:#20365080; }
+  .position-badge { border-radius:10px; padding:7px 10px; letter-spacing:.07em; }
+  .trade-dock { background:linear-gradient(180deg,#0a1423f2,#060c15f8); border-color:#2b4260; backdrop-filter:blur(18px); }
+  .trade-dock button { min-height:58px; border-radius:14px; }
+  .buy-btn { background:linear-gradient(135deg,#4ee7c1,#0ca982); color:#03221a; box-shadow:0 0 24px #10b98125; }
+  .sell-btn { background:linear-gradient(135deg,#ff8ba5,#e43d69); color:#260711; box-shadow:0 0 24px #fb718525; }
+  .status { font-size:.84rem; }
+  @media(max-width:640px) { main{margin:16px auto}.panel{padding:15px;border-radius:17px}.actions button{flex:1 1 calc(50% - 8px)}.result-grid{gap:9px}.result-card{padding:12px}.table-head{align-items:flex-start}.graph-head-meta{justify-content:flex-start} }
+
+
+  /* Compact display preference toggle, aligned with the settings grid */
+  .toggle-field { display:flex; align-items:stretch; min-width:0; }
+  .toggle-field > label {
+    width:100%; min-height:48px; margin:0; padding:10px 12px;
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    border:1px solid #2b4565; border-radius:12px;
+    background:linear-gradient(135deg,#101f34,#0a1524);
+    text-transform:none; letter-spacing:normal; cursor:pointer;
+  }
+  .toggle-copy { display:flex; flex-direction:column; gap:3px; }
+  .toggle-copy strong { color:#dceaff; font-size:.78rem; font-weight:750; letter-spacing:.04em; }
+  .toggle-copy small { color:#829bb9; font-size:.68rem; font-weight:500; }
+  #decimalValues {
+    appearance:none; -webkit-appearance:none; width:38px; height:22px; flex:0 0 38px;
+    margin:0; padding:0; border:1px solid #38516f; border-radius:999px;
+    background:#263a52; position:relative; cursor:pointer; transition:background .18s,border-color .18s;
+  }
+  #decimalValues:before {
+    content:""; position:absolute; width:16px; height:16px; left:2px; top:2px;
+    border-radius:50%; background:#b4c5d9; transition:transform .18s,background .18s;
+  }
+  #decimalValues:checked { background:#0e766b; border-color:#38d9bd; }
+  #decimalValues:checked:before { transform:translateX(16px); background:#eafffb; }
+  #decimalValues:focus-visible { outline:2px solid #8b5cf6; outline-offset:3px; }
+  @media(max-width:640px) {
+    .toggle-field > label { min-height:56px; }
+  }
+  .run-toggle-btn { min-width:112px; border:1px solid #4b86ff; border-radius:14px; background:linear-gradient(135deg,#1b4b9a,#172d57); color:#fff; font-weight:900; letter-spacing:.04em; box-shadow:0 5px 18px #2563eb33; }
+  .run-toggle-btn[aria-pressed="true"] { border-color:#d9a441; background:linear-gradient(135deg,#7b4b16,#50310f); color:#ffe7b0; }
+  .trade-dock { grid-template-columns:1fr 0.8fr 1fr; }
+  @media(max-width:480px) { .run-toggle-btn { min-width:0; padding-inline:8px; font-size:.8rem; } .trade-dock { grid-template-columns:1fr .8fr 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand-row">
+    <div>
+      <div class="eyebrow">SIMULATOR • PRACTICE MODE</div>
+      <h1>MARKET <span>RUSH</span></h1>
+    </div>
+    <div class="points-pill" aria-label="Player points"><span class="star">★</span><span id="pointsBalance">100</span><small>POINTS</small></div>
+    <div class="capital-pill" aria-label="Virtual capital"><span>₹</span><strong id="capitalBalance">0</strong><small>CAPITAL</small></div>
+  </div>
+  <p class="intro">Ride the price swings. Buy low, sell high—or try shorting the market.</p>
+  <section class="redeem-panel" aria-label="Convert game points to virtual capital">
+    <span>Convert points to virtual capital</span>
+    <label for="redeemPoints">Points</label><input id="redeemPoints" type="number" min="10" step="10" value="10">
+    <button id="redeemBtn" type="button">Redeem for ₹<span id="redeemValue">1,000</span></button>
+    <small>10 points = ₹1,000 virtual capital</small>
+  </section>
+
+  <div class="tabbar" role="tablist" aria-label="Game screens">
+    <button class="tab-btn active" id="gameTab" role="tab" aria-selected="true">Game</button>
+    <button class="tab-btn" id="resultTab" role="tab" aria-selected="false">Result</button>
+  </div>
+  <section class="panel result-view" id="resultView" hidden>
+    <div class="table-head"><h2>RUN RESULT</h2><span class="latest-label">Live summary</span></div>
+    <div class="result-grid">
+      <div class="result-card"><span class="latest-label">Game duration</span><strong id="resultDuration">00:00</strong></div>
+      <div class="result-card"><span class="latest-label">Values generated</span><strong id="resultRecords">0</strong></div>
+      <div class="result-card"><span class="latest-label">BUY units</span><strong id="resultBuys">0</strong></div>
+      <div class="result-card"><span class="latest-label">SELL units</span><strong id="resultSells">0</strong></div>
+      <div class="result-card"><span class="latest-label">Realized P/L</span><strong id="resultRealized">0.00</strong></div>
+      <div class="result-card"><span class="latest-label">Realized ROI</span><strong id="resultROI">—</strong></div>
+      <div class="result-card"><span class="latest-label">Open position</span><strong id="resultPosition">Flat</strong></div>
+      <div class="result-card"><span class="latest-label">Total P/L</span><strong id="resultTotal">0.00</strong></div>
+    </div>
+    <p class="status">Result updates as the game runs and trades are made. Realized ROI is weighted by the entry value of closed units.</p>
+    <div class="table-head"><h2>HOW THE PROFIT / LOSS WAS MADE</h2><span class="latest-label">Closed trades</span></div>
+    <div class="table-wrap"><table class="trade-detail-table"><thead><tr><th>#</th><th>Closed position</th><th>Units</th><th>Entry avg.</th><th>Exit price</th><th>Realized P/L</th><th>ROI %</th><th>Time</th></tr></thead><tbody id="tradeDetails"><tr><td colspan="8">No closed trades yet.</td></tr></tbody></table></div>
+  </section>
+
+  <section class="panel game-panel">
+    <div class="fields">
+      <div><label for="minValue">Minimum value</label><input id="minValue" type="number" value="80" step="any"></div>
+      <div><label for="maxValue">Maximum value</label><input id="maxValue" type="number" value="100" step="any"></div>
+      <div><label for="interval">Time gap (seconds)</label><input id="interval" type="number" value="5" min="0.1" step="any"></div>
+      <div><label for="visibleCount">Graph values visible</label><input id="visibleCount" type="number" value="10" min="1" max="1000" step="1"></div>
+      <div><label for="challengeMode">Challenge</label><select id="challengeMode"><option value="0">Free play</option><option value="10">Realized profit +10</option><option value="25">Realized profit +25</option><option value="50">Realized profit +50</option></select></div>
+      <div class="toggle-field"><label for="decimalValues"><span class="toggle-copy"><strong>Decimals</strong><small>Show 2 decimal places</small></span><input id="decimalValues" type="checkbox" checked></label></div>
+    </div>
+    <div class="actions">
+      <button class="secondary" id="clearBtn">Clear table</button>
+      <button class="secondary" id="csvBtn">Export CSV</button>
+    </div>
+    <div class="status" id="status" aria-live="polite">Ready. Set your range and interval, then press Start.</div>
+    <div class="status" id="challengeStatus" aria-live="polite">Challenge: Free play</div>
+  </section>
+
+  <section class="panel latest game-panel">
+    <div><div class="latest-label">Latest generated value</div><div id="latestValue">—</div></div>
+    <div><div class="latest-label">Game time</div><strong id="stopwatch" style="font-variant-numeric:tabular-nums;font-size:1.35rem">00:00</strong><div class="latest-label" id="countLabel">0 records</div></div>
+  </section>
+
+  <section class="panel game-panel">
+    <div class="table-head"><h2>PLAYER STATS</h2></div>
+    <div class="fields">
+      <div><div class="latest-label">Units held</div><strong id="unitsHeld">0</strong></div>
+      <div><div class="latest-label">Realized P/L</div><strong id="realizedPL">0.00</strong></div>
+      <div><div class="latest-label">Total P/L</div><strong id="totalPL">0.00</strong></div>
+    </div>
+    <div class="status" id="plDetails">Unrealized P/L: 0.00</div>
+  </section>
+
+  <section class="panel game-panel">
+    <div class="table-head"><h2>PRICE TRACKER</h2><div class="graph-head-meta"><span class="position-badge" id="graphPosition">POSITION: FLAT</span><span class="position-badge" id="positionReturn">RETURN: 0.00%</span><span class="latest-label" id="graphCountLabel">Latest 10 values</span></div></div>
+    <div class="graph-wrap"><canvas id="chart" aria-label="Graph of generated values over time"></canvas></div>
+    <div class="status">Trade markers: <span style="color:#4ee7c1">▲ BUY</span> · <span style="color:#ff8ba5">▼ SELL</span></div>
+  </section>
+
+  <section class="panel game-panel">
+    <div class="table-head"><h2>TRADE FEED</h2><span class="latest-label">Newest first</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Date &amp; time</th><th>Value</th><th>BUY count</th><th>SELL count</th><th>Realized P/L</th><th>Realized ROI %</th></tr></thead>
+        <tbody id="rows"><tr><td class="empty" colspan="7">No values generated yet.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<div class="trade-dock" aria-label="Trading controls"><button class="buy-btn" id="buyBtn" title="Tap: buy 1 · Hold: close the entire position">▲ BUY 1 <small>HOLD TO CLOSE</small></button><button class="run-toggle-btn" id="runToggleBtn" aria-pressed="false">▶ START</button><button class="sell-btn" id="sellBtn" title="Tap: sell 1 · Hold: close the entire position">▼ SELL 1 <small>HOLD TO CLOSE</small></button></div>
+<script>
+(() => {
+  const minInput = document.getElementById('minValue');
+  const maxInput = document.getElementById('maxValue');
+  const intervalInput = document.getElementById('interval');
+  const visibleCountInput = document.getElementById('visibleCount');
+  const buyBtn = document.getElementById('buyBtn');
+  const sellBtn = document.getElementById('sellBtn');
+  const runToggleBtn = document.getElementById('runToggleBtn');
+  buyBtn.disabled = true;
+  sellBtn.disabled = true;
+  const clearBtn = document.getElementById('clearBtn');
+  const csvBtn = document.getElementById('csvBtn');
+  const status = document.getElementById('status');
+  const latestValue = document.getElementById('latestValue');
+  const countLabel = document.getElementById('countLabel');
+  const stopwatch = document.getElementById('stopwatch');
+  let elapsedBeforeRun = 0;
+  let runStartedAt = null;
+  let watchTimer = null;
+
+  function formatElapsed(ms) {
+    const total = Math.floor(ms / 1000);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const sec = total % 60;
+    return h > 0 ? `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+  }
+  function updateStopwatch() {
+    const elapsed = elapsedBeforeRun + (runStartedAt === null ? 0 : Date.now() - runStartedAt);
+    stopwatch.textContent = formatElapsed(elapsed);
+    updateResultView();
+  }
+  const rows = document.getElementById('rows');
+  const graphCountLabel = document.getElementById('graphCountLabel');
+  const chart = document.getElementById('chart');
+  const ctx = chart.getContext('2d');
+  let timer = null;
+  let records = [];
+  let sequence = 0;
+  let holdings = 0; // positive = long, negative = short
+  let averageEntry = 0;
+  let realizedPL = 0;
+  let closedTrades = [];
+  let challengeComplete = false;
+
+  const POINTS_STORAGE_KEY = 'marketRushPoints';
+  let pointsBalance = localStorage.getItem(POINTS_STORAGE_KEY) === null
+    ? 100
+    : Number(localStorage.getItem(POINTS_STORAGE_KEY));
+  if (!Number.isFinite(pointsBalance)) pointsBalance = 100;
+  const pointsBalanceEl = document.getElementById('pointsBalance');
+  function renderPoints() {
+    pointsBalanceEl.textContent = pointsBalance;
+    localStorage.setItem(POINTS_STORAGE_KEY, String(pointsBalance));
+  }
+  renderPoints();
+  const CAPITAL_STORAGE_KEY = 'marketRushVirtualCapital';
+  let virtualCapital = Number(localStorage.getItem(CAPITAL_STORAGE_KEY) || 0);
+  if (!Number.isFinite(virtualCapital) || virtualCapital < 0) virtualCapital = 0;
+  const capitalBalanceEl = document.getElementById('capitalBalance');
+  const redeemPointsInput = document.getElementById('redeemPoints');
+  const redeemValueEl = document.getElementById('redeemValue');
+  function renderCapital() {
+    capitalBalanceEl.textContent = virtualCapital.toLocaleString('en-IN', {maximumFractionDigits:2});
+    localStorage.setItem(CAPITAL_STORAGE_KEY, String(virtualCapital));
+  }
+  function updateRedeemValue() {
+    const pts = Math.max(0, Math.floor(Number(redeemPointsInput.value) || 0));
+    redeemValueEl.textContent = (pts * 100).toLocaleString('en-IN');
+  }
+  renderCapital();
+  updateRedeemValue();
+  redeemPointsInput.addEventListener('input', updateRedeemValue);
+  document.getElementById('redeemBtn').addEventListener('click', () => {
+    const pts = Math.floor(Number(redeemPointsInput.value) || 0);
+    if (pts < 10 || pts % 10 !== 0) { status.textContent = 'Redeem points in multiples of 10.'; return; }
+    if (pts > pointsBalance) { status.textContent = 'Not enough game points to redeem.'; return; }
+    pointsBalance -= pts;
+    virtualCapital += pts * 100;
+    renderPoints();
+    renderCapital();
+    status.textContent = `Redeemed ${pts} points for ₹${(pts*100).toLocaleString('en-IN')} virtual capital.`;
+  });
+
+  const decimalValuesInput = document.getElementById('decimalValues');
+  function formatNumber(n) {
+    return decimalValuesInput.checked ? Number(n).toFixed(2) : String(Math.round(Number(n)));
+  }
+
+  function generate() {
+    const min = Number(minInput.value);
+    const max = Number(maxInput.value);
+    const value = min + Math.random() * (max - min);
+    const rounded = decimalValuesInput.checked ? Number(value.toFixed(2)) : Math.round(value);
+    sequence++;
+    const record = { id: sequence, time: new Date(), value: rounded, buyCount: 0, sellCount: 0, realizedPL: 0, realizedBasis: 0 };
+    records.unshift(record);
+    latestValue.textContent = formatNumber(rounded);
+    countLabel.textContent = `${records.length} record${records.length === 1 ? '' : 's'}`;
+    renderRows();
+    renderGraph();
+    updateTradingSummary();
+    updateResultView();
+  }
+
+  function updateResultView() {
+    const elapsed = elapsedBeforeRun + (runStartedAt === null ? 0 : Date.now() - runStartedAt);
+    document.getElementById('resultDuration').textContent = formatElapsed(elapsed);
+    document.getElementById('resultRecords').textContent = records.length;
+    const buys = records.reduce((sum, r) => sum + (r.buyCount || 0), 0);
+    const sells = records.reduce((sum, r) => sum + (r.sellCount || 0), 0);
+    const basis = records.reduce((sum, r) => sum + (r.realizedBasis || 0), 0);
+    document.getElementById('resultBuys').textContent = buys;
+    document.getElementById('resultSells').textContent = sells;
+    document.getElementById('resultRealized').textContent = formatNumber(realizedPL);
+    document.getElementById('resultROI').textContent = basis ? (realizedPL / basis * 100).toFixed(2) + '%' : '—';
+    document.getElementById('resultPosition').textContent = holdings > 0 ? `Long ${holdings}` : holdings < 0 ? `Short ${Math.abs(holdings)}` : 'Flat';
+    const currentPrice = records.length ? records[0].value : 0;
+    const unrealized = holdings > 0 ? (currentPrice - averageEntry) * holdings : holdings < 0 ? (averageEntry - currentPrice) * Math.abs(holdings) : 0;
+    document.getElementById('resultTotal').textContent = formatNumber(realizedPL + unrealized);
+    renderTradeDetails();
+  }
+
+  function renderTradeDetails() {
+    const tbody = document.getElementById('tradeDetails');
+    if (!closedTrades.length) { tbody.innerHTML = '<tr><td colspan="8">No closed trades yet.</td></tr>'; return; }
+    tbody.innerHTML = closedTrades.slice().reverse().map((t, i) => `<tr><td>${closedTrades.length - i}</td><td>${t.position}</td><td>${t.units}</td><td>${formatNumber(t.entry)}</td><td>${formatNumber(t.exit)}</td><td class="${t.pl >= 0 ? 'profit' : 'loss'}">${t.pl >= 0 ? '+' : ''}${formatNumber(t.pl)}</td><td class="${t.roi >= 0 ? 'profit' : 'loss'}">${t.roi >= 0 ? '+' : ''}${t.roi.toFixed(2)}%</td><td>${t.time.toLocaleTimeString()}</td></tr>`).join('');
+  }
+
+  function setTab(which) {
+    const result = which === 'result';
+    document.querySelectorAll('.game-panel').forEach(el => el.hidden = result);
+    document.getElementById('resultView').hidden = !result;
+    document.getElementById('gameTab').classList.toggle('active', !result);
+    document.getElementById('resultTab').classList.toggle('active', result);
+    document.getElementById('gameTab').setAttribute('aria-selected', String(!result));
+    document.getElementById('resultTab').setAttribute('aria-selected', String(result));
+    if (result) updateResultView();
+  }
+  document.getElementById('gameTab').addEventListener('click', () => setTab('game'));
+  document.getElementById('resultTab').addEventListener('click', () => setTab('result'));
+
+  function updateTradingSummary() {
+    const currentPrice = records.length ? records[0].value : 0;
+    const unrealized = holdings > 0
+      ? (currentPrice - averageEntry) * holdings
+      : holdings < 0 ? (averageEntry - currentPrice) * Math.abs(holdings) : 0;
+    const total = realizedPL + unrealized;
+    document.getElementById('unitsHeld').textContent = holdings;
+    const positionBadge = document.getElementById('graphPosition');
+    positionBadge.textContent = holdings > 0 ? `BUY / LONG: ${holdings} UNIT${holdings === 1 ? '' : 'S'}` : holdings < 0 ? `SELL / SHORT: ${Math.abs(holdings)} UNIT${Math.abs(holdings) === 1 ? '' : 'S'}` : 'POSITION: FLAT';
+    positionBadge.className = `position-badge ${holdings > 0 ? 'long' : holdings < 0 ? 'short' : ''}`;
+    const positionReturn = holdings === 0 || averageEntry === 0 ? 0 : (holdings > 0 ? (currentPrice - averageEntry) : (averageEntry - currentPrice)) / averageEntry * 100;
+    const returnBadge = document.getElementById('positionReturn');
+    returnBadge.textContent = `RETURN: ${positionReturn >= 0 ? '+' : ''}${positionReturn.toFixed(2)}%`;
+    returnBadge.className = `position-badge ${positionReturn > 0 ? 'long' : positionReturn < 0 ? 'short' : ''}`;
+    document.getElementById('realizedPL').textContent = formatNumber(realizedPL);
+    document.getElementById('totalPL').textContent = formatNumber(total);
+    updateResultView();
+    document.getElementById('plDetails').textContent =
+      `Unrealized P/L: ${formatNumber(unrealized)} · Position: ${holdings > 0 ? 'Long' : holdings < 0 ? 'Short' : 'Flat'} · Average entry: ${formatNumber(averageEntry)}`;
+  }
+
+  function renderGraph() {
+    const rect = chart.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    chart.width = Math.max(1, Math.floor(rect.width * dpr));
+    chart.height = Math.max(1, Math.floor(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const w = rect.width, h = rect.height;
+    ctx.clearRect(0, 0, w, h);
+    if (!records.length) {
+      ctx.fillStyle = '#8ca3bf';
+      ctx.font = '14px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText('Values will appear here when generation starts', w / 2, h / 2);
+      return;
+    }
+    const min = Number(minInput.value), max = Number(maxInput.value);
+    const lo = min === max ? min - 1 : min;
+    const hi = min === max ? max + 1 : max;
+    const requestedCount = Math.max(1, Math.min(1000, Math.floor(Number(visibleCountInput.value) || 10)));
+    const shown = records.slice(0, requestedCount).reverse();
+    graphCountLabel.textContent = `Latest ${shown.length} value${shown.length === 1 ? '' : 's'}`;
+    const pad = {l:42, r:12, t:12, b:28};
+    const pw = Math.max(1, w - pad.l - pad.r), ph = Math.max(1, h - pad.t - pad.b);
+    const x = i => pad.l + (shown.length < 2 ? pw / 2 : i * pw / (shown.length - 1));
+    const y = v => pad.t + (hi - v) / (hi - lo) * ph;
+
+    ctx.font = '11px system-ui';
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#8ca3bf';
+    [0, .25, .5, .75, 1].forEach(frac => {
+      const val = hi - frac * (hi - lo);
+      const yy = pad.t + frac * ph;
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(pad.l, yy); ctx.lineTo(w - pad.r, yy); ctx.stroke();
+      ctx.fillText(formatNumber(val), pad.l - 6, yy + 4);
+    });
+    ctx.strokeStyle = '#50e3c2';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    shown.forEach((r, i) => i ? ctx.lineTo(x(i), y(r.value)) : ctx.moveTo(x(i), y(r.value)));
+    ctx.stroke();
+    ctx.fillStyle = '#50e3c2';
+    shown.forEach((r, i) => { ctx.beginPath(); ctx.arc(x(i), y(r.value), 2.5, 0, Math.PI * 2); ctx.fill(); });
+    // Trade markers: green ▲ for buys, pink ▼ for sells, plotted at the traded price.
+    shown.forEach((r, i) => (r.trades || []).forEach(t => {
+      const yy = y(t.value), xx = x(i);
+      ctx.fillStyle = t.side === 'BUY' ? '#4ee7c1' : '#ff8ba5';
+      ctx.beginPath();
+      if (t.side === 'BUY') { ctx.moveTo(xx, yy - 11); ctx.lineTo(xx - 6, yy - 2); ctx.lineTo(xx + 6, yy - 2); }
+      else { ctx.moveTo(xx, yy + 11); ctx.lineTo(xx - 6, yy + 2); ctx.lineTo(xx + 6, yy + 2); }
+      ctx.closePath(); ctx.fill();
+    }));
+    ctx.fillStyle = '#8ca3bf';
+    ctx.textAlign = 'center';
+    ctx.fillText(shown.length === 1 ? 'Latest' : 'Older', pad.l, h - 8);
+    ctx.fillText('Latest', w - pad.r, h - 8);
+  }
+
+  function renderRows() {
+    if (!records.length) {
+      rows.innerHTML = '<tr><td class="empty" colspan="7">No values generated yet.</td></tr>';
+      return;
+    }
+    rows.replaceChildren(...records.map(record => {
+      const tr = document.createElement('tr');
+      [record.id, record.time.toLocaleString(), formatNumber(record.value)].forEach(value => {
+        const td = document.createElement('td');
+        td.textContent = value;
+        tr.appendChild(td);
+      });
+      [record.buyCount || 0, record.sellCount || 0, record.realizedPL ? formatNumber(record.realizedPL) : '—', record.realizedBasis ? formatNumber(record.realizedPL / record.realizedBasis * 100) + '%' : '—'].forEach(value => {
+        const td = document.createElement('td');
+        td.textContent = value;
+        tr.appendChild(td);
+      });
+      return tr;
+    }));
+  }
+
+  function start() {
+    if (challengeComplete && Number(document.getElementById('challengeMode').value) > 0) {
+      status.textContent = 'Challenge already completed. Choose Free play or clear/reset the game to start again.';
+      return;
+    }
+    const min = Number(minInput.value);
+    const max = Number(maxInput.value);
+    const seconds = Number(intervalInput.value);
+    if (minInput.value === '' || maxInput.value === '' || !Number.isFinite(min) || !Number.isFinite(max) || min > max) {
+      status.textContent = 'Enter valid minimum and maximum values. Minimum must not exceed maximum.';
+      return;
+    }
+    if (intervalInput.value === '' || !Number.isFinite(seconds) || seconds <= 0) {
+      status.textContent = 'Enter a time gap greater than 0 seconds.';
+      return;
+    }
+    if (timer !== null) return;
+    generate();
+    timer = setInterval(generate, seconds * 1000);
+    runStartedAt = Date.now();
+    if (watchTimer === null) watchTimer = setInterval(updateStopwatch, 250);
+    updateStopwatch();
+    runToggleBtn.textContent = 'Ⅱ PAUSE';
+    runToggleBtn.setAttribute('aria-pressed', 'true');
+    buyBtn.disabled = sellBtn.disabled = false;
+    minInput.disabled = maxInput.disabled = intervalInput.disabled = true;
+    status.textContent = `Running: one value every ${seconds} second${seconds === 1 ? '' : 's'}.`;
+  }
+
+  function stop() {
+    if (timer !== null) clearInterval(timer);
+    timer = null;
+    if (runStartedAt !== null) elapsedBeforeRun += Date.now() - runStartedAt;
+    runStartedAt = null;
+    updateStopwatch();
+    runToggleBtn.textContent = '▶ START';
+    runToggleBtn.setAttribute('aria-pressed', 'false');
+    buyBtn.disabled = sellBtn.disabled = true;
+    minInput.disabled = maxInput.disabled = intervalInput.disabled = false;
+    status.textContent = 'Stopped. Press Start to continue with the current settings.';
+  }
+
+  window.addEventListener('resize', renderGraph);
+  renderGraph();
+  function checkChallenge() {
+    const target = Number(document.getElementById('challengeMode').value);
+    const el = document.getElementById('challengeStatus');
+    if (!target) {
+      el.textContent = 'Challenge: Free play';
+      el.style.color = '#9eb5d2';
+      challengeComplete = false;
+      return;
+    }
+
+    const currentPrice = records.length ? records[0].value : 0;
+    const unrealized = holdings > 0
+      ? (currentPrice - averageEntry) * holdings
+      : holdings < 0 ? (averageEntry - currentPrice) * Math.abs(holdings) : 0;
+    const netPL = realizedPL + unrealized;
+
+    if (holdings === 0 && realizedPL >= target) {
+      const newlyCompleted = !challengeComplete;
+      challengeComplete = true;
+      el.textContent = `Challenge complete — final realized profit +${formatNumber(realizedPL)}!`;
+      el.style.color = '#4ee7c1';
+      if (newlyCompleted && timer !== null) {
+        stop();
+        status.textContent = 'Challenge complete! All positions closed and target secured. View your Result tab.';
+      }
+    } else {
+      challengeComplete = false;
+      el.style.color = '#9eb5d2';
+      if (netPL >= target && holdings !== 0) {
+        el.textContent = `Target reached on net P/L (${formatNumber(netPL)}), but close all positions to confirm the win.`;
+      } else {
+        el.textContent = `Challenge: reach net P/L +${target.toFixed(2)} and close all positions · current ${formatNumber(netPL)}`;
+      }
+    }
+  }
+  document.getElementById('challengeMode').addEventListener('change', () => { challengeComplete = false; checkChallenge(); });
+
+  function recordTrade(side) {
+    if (timer === null) { status.textContent = 'Game is paused. Press Start to resume trading.'; return; }
+    if (!records.length) {
+      status.textContent = 'Generate at least one value before recording a Buy or Sell.';
+      return;
+    }
+    const current = records[0];
+    if (side === 'BUY' && virtualCapital < current.value) {
+      status.textContent = `Insufficient virtual capital. Need ₹${formatNumber(current.value)} to BUY. Redeem points first.`;
+      return;
+    }
+    // Charge one point for each valid BUY or SELL action.
+    pointsBalance -= 1;
+    virtualCapital += side === 'BUY' ? -current.value : current.value;
+    renderPoints();
+    renderCapital();
+    const delta = side === 'BUY' ? 1 : -1;
+    if (holdings === 0 || Math.sign(holdings) === Math.sign(delta)) {
+      averageEntry = (Math.abs(holdings) * averageEntry + current.value) / (Math.abs(holdings) + 1);
+      holdings += delta;
+    }
+    if (side === 'BUY') current.buyCount++; else current.sellCount++;
+    (current.trades ||= []).push({ side, value: current.value });
+    if (holdings !== 0 && Math.sign(holdings) !== Math.sign(delta)) {
+      // Close one unit of the opposite position and calculate ROI against its entry value.
+      const tradePL = holdings > 0 ? current.value - averageEntry : averageEntry - current.value;
+      const tradeROI = averageEntry === 0 ? 0 : tradePL / averageEntry * 100;
+      // Apply ROI-derived points for every unit closed by an opposite-side order.
+      pointsBalance += Math.trunc(tradeROI);
+      renderPoints();
+      realizedPL += tradePL;
+      closedTrades.push({ position: holdings > 0 ? 'Long' : 'Short', units: 1, entry: averageEntry, exit: current.value, pl: tradePL, roi: tradeROI, time: new Date() });
+      current.realizedPL += tradePL;
+      current.realizedBasis += averageEntry;
+      holdings += delta;
+      if (holdings === 0) averageEntry = 0;
+    }
+    renderRows();
+    updateTradingSummary();
+    checkChallenge();
+    renderGraph();
+    status.textContent = `${side}: 1 unit at ${formatNumber(current.value)}. Units held: ${holdings}.`;
+  }
+  function closePosition() {
+    if (timer === null) { status.textContent = 'Game is paused. Press Start to resume trading.'; return; }
+    if (!records.length) {
+      status.textContent = 'Generate at least one value before closing a position.';
+      return;
+    }
+    if (holdings === 0) {
+      status.textContent = 'Position is already flat (0 units).';
+      return;
+    }
+    const current = records[0];
+    if (holdings < 0 && virtualCapital < current.value * Math.abs(holdings)) {
+      status.textContent = 'Insufficient virtual capital to close the short position. Redeem points first.';
+      return;
+    }
+    const units = Math.abs(holdings);
+    const wasShort = holdings < 0;
+    const closingSide = wasShort ? 'BUY' : 'SELL';
+    virtualCapital += closingSide === 'BUY' ? -current.value * units : current.value * units;
+    renderCapital();
+    const perUnitPL = wasShort ? averageEntry - current.value : current.value - averageEntry;
+    const totalPL = perUnitPL * units;
+    const roi = averageEntry === 0 ? 0 : perUnitPL / averageEntry * 100;
+    const pointChange = Math.trunc(roi);
+    pointsBalance += pointChange;
+    renderPoints();
+    realizedPL += totalPL;
+    closedTrades.push({ position: wasShort ? 'Short' : 'Long', units, entry: averageEntry, exit: current.value, pl: totalPL, roi, time: new Date() });
+    if (closingSide === 'BUY') current.buyCount += units; else current.sellCount += units;
+    (current.trades ||= []).push({ side: closingSide, value: current.value, units });
+    current.realizedPL += totalPL;
+    current.realizedBasis += averageEntry * units;
+    holdings = 0;
+    averageEntry = 0;
+    renderRows();
+    updateTradingSummary();
+    checkChallenge();
+    renderGraph();
+    status.textContent = `${closingSide}: closed ${units} ${wasShort ? 'short' : 'long'} unit${units === 1 ? '' : 's'}. Units held: 0.`;
+  }
+  function addTapAndHold(button, side) {
+    let holdTimer = null;
+    let held = false;
+    const cancel = () => { if (holdTimer !== null) clearTimeout(holdTimer); holdTimer = null; };
+    button.addEventListener('pointerdown', () => {
+      held = false;
+      holdTimer = setTimeout(() => { held = true; closePosition(); }, 650);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(eventName => button.addEventListener(eventName, cancel));
+    button.addEventListener('click', event => {
+      if (held) { event.preventDefault(); held = false; return; }
+      recordTrade(side);
+    });
+  }
+  addTapAndHold(buyBtn, 'BUY');
+  addTapAndHold(sellBtn, 'SELL');
+  visibleCountInput.addEventListener('input', renderGraph);
+  decimalValuesInput.addEventListener('change', () => {
+    records = records.map(r => ({...r, value: decimalValuesInput.checked ? Number(r.value.toFixed(2)) : Math.round(r.value)}));
+    latestValue.textContent = records.length ? formatNumber(records[0].value) : '—';
+    renderRows();
+    renderGraph();
+    updateTradingSummary();
+    updateResultView();
+  });
+  document.getElementById('challengeMode').addEventListener('change', checkChallenge);
+  runToggleBtn.addEventListener('click', () => timer === null ? start() : stop());
+  clearBtn.addEventListener('click', () => {
+    records = [];
+    sequence = 0;
+    holdings = 0;
+    averageEntry = 0;
+    realizedPL = 0;
+    closedTrades = [];
+    challengeComplete = false;
+    buyBtn.disabled = sellBtn.disabled = true;
+    checkChallenge();
+    latestValue.textContent = '—';
+    countLabel.textContent = '0 records';
+    renderRows();
+    renderGraph();
+    updateTradingSummary();
+    status.textContent = timer === null ? 'Table cleared.' : 'Table cleared. Generation is still running.';
+  });
+  csvBtn.addEventListener('click', () => {
+    if (!records.length) { status.textContent = 'There are no records to export yet.'; return; }
+    const lines = [['No.', 'Date & time', 'Value', 'Buy count', 'Sell count', 'Realized P/L', 'Realized ROI %'], ...records.slice().reverse().map(r => [r.id, r.time.toLocaleString(), formatNumber(r.value), r.buyCount || 0, r.sellCount || 0, formatNumber(r.realizedPL || 0), r.realizedBasis ? formatNumber((r.realizedPL || 0) / r.realizedBasis * 100) : ''])];
+    const csv = lines.map(row => row.map(cell => `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\r\n');
+    const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'random-values.csv'; a.click();
+    URL.revokeObjectURL(url);
+  });
+})();
+</script>
+</body>
+</html>
